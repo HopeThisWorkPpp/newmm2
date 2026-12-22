@@ -43,6 +43,9 @@ G.Waypoints = G.Waypoints or {}
 G.Stats = G.Stats or {CashFarmed=0,Started=os.clock(),Robbed={}}
 G.TargetPlayer = G.TargetPlayer or ""
 
+-- forward declarations for locals defined later but referenced by earlier functions
+local LOCATIONS, serverHop, smallestServer, escapePolice, postWebhook
+
 local function flag(name, default) if G.Flags[name]==nil then G.Flags[name]=default end return G.Flags[name] end
 local function setFlag(name,v) G.Flags[name]=v end
 local function on(name) return G.Flags[name]==true end
@@ -100,8 +103,10 @@ end
 local function fire(name, ...)
     local r = getRemote(name)
     if not r then return false, "missing "..tostring(name) end
-    if r:IsA("RemoteEvent") then return pcall(function() r:FireServer(...) end) end
-    if r:IsA("RemoteFunction") then return pcall(function() return r:InvokeServer(...) end) end
+    local args = {...}
+    local n = select("#", ...)
+    if r:IsA("RemoteEvent") then return pcall(function() r:FireServer(table.unpack(args, 1, n)) end) end
+    if r:IsA("RemoteFunction") then return pcall(function() return r:InvokeServer(table.unpack(args, 1, n)) end) end
     return false, "bad type"
 end
 
@@ -1906,7 +1911,7 @@ end
 -- =========================
 -- POLICE / NOTORIETY / ALERTS / VEHICLES / SERVER
 -- =========================
-local function escapePolice(mode)
+function escapePolice(mode)
     local r=root() if not r then return end
     if mode=="Sky" then tpTo(r.CFrame + Vector3.new(0,800,0)) end
     if mode=="Far" then tpTo(r.CFrame + Vector3.new(2500,120,2500)) end
@@ -2077,7 +2082,7 @@ end
 
 -- Server / misc
 local function rejoin() TeleportService:Teleport(game.PlaceId, LP) end
-local function serverHop()
+function serverHop()
     local ok, body = httpGet("https://games.roblox.com/v1/games/"..game.PlaceId.."/servers/Public?sortOrder=Asc&limit=100")
     if ok and body then
         local ok2, servers = pcall(function() return HttpService:JSONDecode(body) end)
@@ -2092,7 +2097,7 @@ local function serverHop()
     notify("Supes","No server found",3)
     return false
 end
-local function smallestServer()
+function smallestServer()
     local ok, body = httpGet("https://games.roblox.com/v1/games/"..game.PlaceId.."/servers/Public?sortOrder=Asc&limit=100")
     if ok and body then
         local ok2, servers = pcall(function() return HttpService:JSONDecode(body) end)
@@ -2157,7 +2162,7 @@ end
 -- =========================
 -- LOCATIONS / TELEPORTS (from dump)
 -- =========================
-local LOCATIONS = {
+LOCATIONS = {
     ["Bank"] = CFrame.new(48.0, 5.0, -77.9),
     ["Bank Vault"] = CFrame.new(48.0, -27.0, -90.0),
     ["Bank Roof"] = CFrame.new(48.0, 20.0, -77.9),
@@ -2394,7 +2399,7 @@ local function tpWaypoint(idx) local w=G.Waypoints[idx] if w then tpTo(w.CF) end
 local function deleteWaypoint(idx) if G.Waypoints[idx] then table.remove(G.Waypoints,idx) end end
 
 -- Webhook/alerts
-local function postWebhook(payload)
+function postWebhook(payload)
     local url = CFG.WebhookUrl
     if not url or url=="" then return false,"no webhook" end
     local req = (syn and syn.request) or (http and http.request) or http_request or request
